@@ -420,8 +420,17 @@ async function fail(name, r) {
   const hint = r.status === 401 ? ' — check the key in Settings.' : r.status === 429 ? ' — rate limit reached, wait a moment.' : '';
   const e = new Error(`${name} (${r.status}): ${String(msg).slice(0, 220)}${hint}`); e.status = r.status; e.raw = t; return e;
 }
-async function net(name, url, opt) {
-  let r; try { r = await fetch(url, opt); } catch { throw new Error(`${name}: no connection, or blocked by the browser.`); }
+async function net(name, url, opt, timeoutSec = 60) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutSec * 1000);
+  let r;
+  try { r = await fetch(url, { ...opt, signal: ctl.signal }); }
+  catch (e) {
+    const err = ctl.signal.aborted
+      ? new Error(`${name}: no answer after ${timeoutSec} seconds. The service may be busy, or your connection is slow. Try again.`)
+      : new Error(`${name}: the connection failed or was dropped. Check your internet connection and try again.`);
+    err.net = true; throw err;
+  }
+  finally { clearTimeout(timer); }
   if (!r.ok) throw await fail(name, r); return r;
 }
 const parseJSON = t => { t = String(t || '').replace(/^```(?:json)?\s*|\s*```$/g, '').trim(); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('The AI replied in an unexpected format. Try again.'); } };
@@ -451,7 +460,7 @@ async function fishTTS(text, ref, refText) {
   let last;
   for (const model of models) {
     try {
-      const r = await net('Fish Audio', 'https://api.fish.audio/v1/tts', { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.fish, 'Content-Type': 'application/msgpack', model }, body: payload });
+      const r = await net('Fish Audio', 'https://api.fish.audio/v1/tts', { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.fish, 'Content-Type': 'application/msgpack', model }, body: payload }, 120);
       if (cfg.fishModel !== model) { cfg.fishModel = model; LS.set('cfg', cfg); }
       return await r.blob();
     } catch (e) { last = e; if (e.status !== 402 && e.status !== 400 && e.status !== 404) throw e; } // model unavailable or paid: try the next free one
@@ -502,10 +511,29 @@ async function gemModel() {
   if (!ok.length) throw new Error('Could not find a Gemini Flash model for this key. Type the model name in Settings.');
   cfg.gemModel = ok[0]; LS.set('cfg', cfg); return ok[0];
 }
-async function gemini(parts, system) {
+/* keep thinking short: long thinking made the analysis take minutes and the connection drop */
+function thinkingFor(model) {
+  const v = parseFloat((model.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  if (v >= 3) return { thinkingLevel: 'low' };
+  if (v >= 2.5) return { thinkingBudget: /pro/.test(model) ? 128 : 0 };
+  return null;
+}
+let noThinkCfg = false;            // set if this model rejects thinkingConfig
+async function gemini(parts, system, timeoutSec = 90) {
   const model = await gemModel();
-  const r = await net('Gemini', `${GEM}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': cfg.gem, 'content-type': 'application/json' },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } }) });
+  const call = withThinking => {
+    const gc = { responseMimeType: 'application/json', temperature: 0.3 };
+    const th = withThinking && thinkingFor(model); if (th) gc.thinkingConfig = th;
+    return net('Gemini', `${GEM}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': cfg.gem, 'content-type': 'application/json' },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: gc }) }, timeoutSec);
+  };
+  let r;
+  try { r = await call(!noThinkCfg); }
+  catch (e) {
+    if (e.status === 400 && !noThinkCfg && /think/i.test(e.raw || e.message)) { noThinkCfg = true; r = await call(false); }
+    else if (e.net) r = await call(!noThinkCfg);            // one automatic retry on a dropped connection or timeout
+    else throw e;
+  }
   const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
   if (!t) throw new Error('Gemini did not answer (' + (j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'empty') + ').');
   return parseJSON(t);
@@ -829,7 +857,7 @@ $('#vSel').onchange = () => readCfg();
 $('#test').onclick = async () => {
   readCfg(); const log = $('#log'); const out = []; const say = s => { out.push(s); log.textContent = out.join('\n'); };
   log.textContent = 'Testing…';
-  if (cfg.prov === 'gemini') { if (!cfg.gem) say('Gemini: no key'); else try { const m = await gemModel(); say('✓ Gemini ok · model ' + m); $('#mGem').placeholder = m; } catch (e) { say('✗ ' + e.message); } }
+  if (cfg.prov === 'gemini') { if (!cfg.gem) say('Gemini: no key'); else try { const m = await gemModel(); $('#mGem').placeholder = m; const t0 = performance.now(); await gemini([{ text: 'Reply {"ok":true}' }], 'Reply with JSON only.', 45); say('✓ Gemini ok · model ' + m + ' · answered in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'); } catch (e) { say('✗ ' + e.message); } }
   else { if (!cfg.an) say('Claude: no key'); else try { await claude('Reply {"ok":true}', 'Reply with JSON only.'); say('✓ Claude ok'); } catch (e) { say('✗ ' + e.message); } }
   if (cfg.voice === 'fish') { if (!cfg.fish) say('Fish Audio: no key'); else try { await fishTTS('Hi!', null); say('✓ Fish Audio ok · model ' + cfg.fishModel); } catch (e) { say('✗ ' + e.message); } }
   else if (!cfg.el) say('ElevenLabs: no key');
