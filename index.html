@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Echo — your English, your voice</title>
+<meta name="description" content="Read a phrase in English, hear it back with American pronunciation in your own voice, and see where you went wrong.">
+<meta name="theme-color" content="#2238ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Echo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f4f0;--panel:#fff;--ink:#14151a;--mute:#5f6372;--line:#e2e0d8;--pri:#2238ff;--soft:#e4e8ff;--acc:#ff5a36;--ok:#0f9d63;--warn:#c98a00;--bad:#e0383b;--r:18px}
+@media(prefers-color-scheme:dark){:root{--bg:#0e0f14;--panel:#181a22;--ink:#eef0f6;--mute:#a0a5b6;--line:#2a2d38;--pri:#4a5cff;--soft:#1e2452;--ok:#2fc486;--warn:#f0b429;--bad:#ff5c5f}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3{line-height:1.08;margin:0}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pri);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 18px 14px;display:flex;align-items:center;gap:12px}
+header svg{flex:none}
+header h1{font-size:24px;font-weight:800;letter-spacing:-.01em}
+header p{margin:0;font-size:13px;opacity:.85}
+</style>
+<header>
+  <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="11" fill="#fff"/><rect x="14" y="7" width="10" height="16" rx="5" fill="#2238ff"/><path d="M10 18a9 9 0 0 0 18 0" stroke="#2238ff" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M19 27v4" stroke="#2238ff" stroke-width="2.6" stroke-linecap="round"/><circle cx="29" cy="9" r="3.4" fill="#ff5a36"/></svg>
+  <div><h1>Echo</h1><p id="sub">Your English, in your own voice</p></div>
+</header>
+
+<main id="views" style="overflow:hidden;position:relative">
+
+<style>
+.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#chat{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.daily{background:var(--pri);color:#fff;padding:4px 18px 16px;display:grid;gap:8px;box-shadow:0 6px 14px -10px rgba(0,0,0,.5)}
+.daily .k2{margin:0;font-size:12px;font-weight:700;opacity:.85}
+.daily .ph1{margin:0;font-size:clamp(21px,5.8vw,28px);font-weight:800;line-height:1.2}
+.daily .row{gap:10px}
+.daily button{min-height:38px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:14px}
+.daily .tags{font-size:13px;opacity:.9}
+#list{overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:14px}
+.day{align-self:center;font-size:12px;color:var(--mute);background:var(--panel);border:1px solid var(--line);padding:2px 10px;border-radius:99px}
+.me{align-self:flex-end;max-width:86%;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ai{align-self:flex-start;width:min(100%,560px);background:var(--panel);border:1px solid var(--line);border-radius:4px var(--r) var(--r) var(--r);padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px}
+.meta{font-size:12px;color:var(--mute);display:flex;gap:10px}
+.meta button{color:var(--mute);text-decoration:underline;font-size:12px}
+.pb{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px 8px 8px;border-radius:var(--r) var(--r) 4px var(--r);background:var(--soft);color:var(--ink);width:min(78vw,300px);text-align:left}
+.pb .ic{width:34px;height:34px;border-radius:50%;background:var(--pri);flex:none;display:grid;place-items:center}
+.pb .ic::before{content:"";border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.pb.on .ic::before{border:0;width:10px;height:12px;margin:0;border-left:3.5px solid #fff;border-right:3.5px solid #fff}
+.pb .tx{display:flex;flex-direction:column;flex:1;gap:5px}
+.pb .lab{font-size:13px;font-weight:700}
+.pb .bar{height:4px;border-radius:2px;background:color-mix(in srgb,var(--pri) 22%,transparent);position:relative;overflow:hidden}
+.pb .bar i{position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:var(--pri)}
+.pb .dur{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pb.nat{background:var(--acc);color:#fff;border-radius:var(--r);width:100%}
+.pb.nat .ic{background:#fff}.pb.nat .ic::before{border-left-color:var(--acc)}.pb.nat.on .ic::before{border-left-color:var(--acc);border-right-color:var(--acc)}
+.pb.nat .bar{background:rgba(255,255,255,.35)}.pb.nat .bar i{background:#fff}.pb.nat .dur{color:#fff;opacity:.85}
+.k{font-size:12px;font-weight:700;color:var(--mute);margin:0 0 3px}
+.said{margin:0;line-height:2}
+.w{display:inline;padding:1px 3px;border-radius:5px;font-size:16px;line-height:1.6}
+.w.s2{background:color-mix(in srgb,var(--warn) 22%,transparent);box-shadow:inset 0 -2px var(--warn)}
+.w.s3{background:color-mix(in srgb,var(--bad) 20%,transparent);box-shadow:inset 0 -2px var(--bad)}
+.w.om{text-decoration:line-through;color:var(--mute)}
+.wd{font-size:14px;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:6px}
+.wd b{font-size:16px}
+.ph{display:inline-block;margin:4px 6px 0 0;padding:1px 7px;border-radius:6px;font-size:14px;border:1px solid var(--line)}
+.ph.s2{border-color:var(--warn)}.ph.s3{border-color:var(--bad);color:var(--bad)}
+.fix{margin:0;font-size:18px;font-weight:700;line-height:1.35}
+.chg{margin:4px 0 0;padding:0;list-style:none;font-size:14px;display:grid;gap:4px}
+.chg s{color:var(--bad)}.chg b{color:var(--ok)}.chg span{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.big{background:var(--pri);color:#fff;border-color:var(--pri)}
+.fb{margin:0;font-size:15px}
+.fo{font-size:14px;border-left:3px solid var(--acc);padding:2px 0 2px 10px}
+.fo b{font-size:15px}
+.src{font-size:12px;color:var(--mute);margin:0}
+.steps{display:grid;gap:6px;font-size:14px}
+.steps div{display:flex;gap:8px;align-items:center;color:var(--mute)}
+.steps div.now{color:var(--ink);font-weight:700}
+.steps div.done{color:var(--ok)}
+.steps div::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;flex:none}
+.steps div.done::before{background:currentColor}
+.steps div.now::before{border-color:var(--pri);border-top-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.err{border-color:var(--bad)}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;background:var(--pri);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.note{font-size:14px;color:var(--mute);margin:0}
+.ex{font-size:11px;font-weight:700;color:var(--acc);margin:0}
+.setup{align-self:stretch;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:10px}
+.setup h2{font-size:22px;font-weight:800}
+.setup ol{margin:0;padding-left:20px;display:grid;gap:4px}
+</style>
+<section id="chat" class="view" aria-label="Record">
+  <div class="daily" id="daily"><p class="k2">Phrase of the day · read it out loud</p><p class="ph1" id="phrase" lang="en"></p><div class="row"><button id="nextP" type="button">New phrase</button><span class="tags" id="ptags"></span></div></div>
+  <div id="list" aria-live="polite"></div>
+
+  <style>
+  .comp{background:var(--panel);border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:12px}
+  .comp .hint{flex:1;font-size:14px;color:var(--mute)}
+  .comp .hint b{color:var(--ink)}
+  .rec .hint{color:var(--bad);font-weight:700}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:6px;animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  #mic{width:64px;height:64px;border-radius:50%;background:var(--pri);display:grid;place-items:center;flex:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+  .rec #mic{background:var(--bad);transform:scale(1.12)}
+  .rec.locked #mic{background:var(--ok);transform:none}
+  #cancel{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;flex:none}
+  .meter{display:flex;gap:2px;align-items:center;height:22px}
+  .meter i{width:3px;border-radius:2px;background:var(--bad);height:4px}
+  </style>
+  <div class="comp" id="comp">
+    <button id="cancel" class="hide" aria-label="Cancel recording"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    <div class="hint" id="hint"><b>Hold</b> and read the phrase out loud · or tap once</div>
+    <button id="mic" aria-label="Record"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button>
+  </div>
+</section>
+
+<style>
+#cfg .wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:18px}
+.hero{display:grid;gap:6px}
+.hero h2{font-size:clamp(32px,8vw,46px);font-weight:800}
+.hero p{margin:0;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+.card h3{font-size:20px;font-weight:800}
+</style>
+
+<style>
+.grp{display:grid;gap:12px}
+.grp h3{font-size:20px;font-weight:800}
+label.f{display:grid;gap:5px;font-size:14px;font-weight:700}
+label.f small{font-weight:400;color:var(--mute)}
+.f input,.f select{width:100%;min-height:46px;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ok{color:var(--ok);font-weight:700}
+.bad{color:var(--bad);font-weight:700}
+.read{background:var(--soft);border-radius:14px;padding:14px;font-size:17px;line-height:1.55}
+input[type=range]{width:100%;accent-color:var(--pri)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--pri);border-radius:12px;overflow:hidden}
+.seg button{min-height:44px;font-weight:700;color:var(--pri)}
+.seg button.on{background:var(--pri);color:#fff}
+#log{font-size:13px;white-space:pre-wrap;margin:0;color:var(--mute)}
+</style>
+<section id="cfg" class="view hide" aria-label="Settings"><div class="wrap">
+  <div class="hero"><h2>Settings</h2><p>Your keys are stored only on this device. Recordings are never stored.</p></div>
+
+  <div class="card grp">
+    <h3>You</h3>
+    <label class="f">Your name <input id="cName" autocomplete="given-name" placeholder="What should Echo call you?"></label>
+    <label class="f">Your native language <small>Echo uses this to understand where your accent comes from.</small>
+      <input id="cNative" list="langs" placeholder="Portuguese (Brazil)"></label>
+    <datalist id="langs"><option>Portuguese (Brazil)</option><option>Portuguese (Portugal)</option><option>Spanish</option><option>Italian</option><option>French</option><option>German</option><option>Russian</option><option>Chinese (Mandarin)</option><option>Japanese</option><option>Korean</option><option>Arabic</option><option>Hindi</option></datalist>
+  </div>
+
+  <div class="card grp">
+    <h3>AI</h3>
+    <p class="note">Gemini has a free plan and can <b>listen</b> to your audio. Claude only reads text, so it needs ElevenLabs to transcribe.</p>
+    <div class="seg" role="group" aria-label="AI provider"><button id="pGem" type="button">Gemini (free)</button><button id="pCla" type="button">Claude</button></div>
+    <div id="gemBox" class="grp">
+      <label class="f">Gemini key <small>Get one free at aistudio.google.com → Get API key</small><input id="kGem" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Model <small>Leave blank to pick one automatically.</small><input id="mGem" spellcheck="false" placeholder="automatic"></label>
+    </div>
+    <div id="claBox" class="grp">
+      <label class="f">Anthropic key <small>console.anthropic.com → API keys</small><input id="kAn" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Model<input id="mAn" spellcheck="false" placeholder="claude-sonnet-5-5"></label>
+    </div>
+  </div>
+
+  <div class="card grp">
+    <h3>Native version voice</h3>
+    <div class="seg" role="group" aria-label="Voice service"><button id="pFish" type="button">Fish Audio (free)</button><button id="pEl" type="button">ElevenLabs</button></div>
+    <div id="fishBox" class="grp">
+      <p class="note">Clones your voice from each recording, every time, without storing anything. The free model has no fixed limit, but it follows a fair-use policy and speed is not guaranteed.</p>
+      <label class="f">Fish Audio key <small>Create one free at fish.audio → API keys. No card needed.</small><input id="kFish" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Speech speed: <span id="spdV"></span><input id="spd" type="range" min="0.7" max="1.2" step="0.05"></label>
+    </div>
+    <div id="elBox" class="grp">
+    <label class="f">ElevenLabs key <small>elevenlabs.io → Developers → API keys</small><input id="kEl" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="k" style="margin:0">The corrected version is spoken in</p>
+    <div class="seg" role="group" aria-label="Native version voice"><button id="vmClone" type="button">Your voice</button><button id="vmFixed" type="button">American voice</button></div>
+    <p class="note" id="vmNote"></p>
+    <label class="f"><span id="vLab">American voice</span>
+      <select id="vSel"><option value="">— load the voices —</option></select></label>
+    <div class="row"><button class="btn ghost sm" id="vLoad" type="button">Load voices</button><span id="vMsg" class="note"></span></div>
+    <label class="f">Similarity to your voice: <span id="simV"></span> <small>Lower = more American accent, sounds less like you.</small><input id="sim" type="range" min="0.2" max="0.95" step="0.05"></label>
+    <label class="f">Voice model <select id="tm"><option value="eleven_multilingual_v2">Multilingual v2 — most faithful</option><option value="eleven_flash_v2_5">Flash v2.5 — faster, uses fewer credits</option></select></label>
+    </div>
+  </div>
+
+  <div class="card grp" id="cloneCard">
+    <h3>Optional: long sample of your voice</h3>
+    <p class="note">A short phrase makes a less accurate clone. If you record a 30 to 90 second sample, Echo uses it instead of cloning from each recording. Read the text below calmly, somewhere quiet.</p>
+    <p class="note" style="display:none">Requires the ElevenLabs Starter plan or higher. Read the text below out loud, calmly, somewhere quiet. 30 to 90 seconds is ideal.</p>
+    <div class="read">Every morning I walk to the little coffee shop on the corner. The barista already knows my order: a large latte with oat milk. While I wait, I check the weather, think about the day ahead, and watch the city slowly wake up. Some days are busy and loud; others are quiet and calm. Either way, that first sip always feels like a fresh start.</div>
+    <div class="row"><button class="btn" id="cRec" type="button">Start reading</button><span id="cTime" class="note"></span></div>
+    <div class="row"><button class="btn ghost hide" id="cPlay" type="button">Play sample</button><button class="btn hide" id="cMake" type="button">Create my voice</button></div>
+    <p id="cMsg" class="note"></p>
+    <div class="row hide" id="cHave"><span class="ok">Using your long sample.</span><button class="btn ghost sm" id="cForget" type="button">Go back to cloning from each recording</button></div>
+  </div>
+
+  <div class="card grp">
+    <h3>Precise phonetic scoring (optional)</h3>
+    <p class="note">With Azure Speech, each sound gets a measured score instead of an estimate. The free F0 plan includes 5 hours a month.</p>
+    <label class="f">Azure Speech key<input id="kAz" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="f">Region <small>e.g. westeurope, eastus, brazilsouth</small><input id="rAz" spellcheck="false"></label>
+  </div>
+
+  <div class="row"><button class="btn" id="save" type="button">Save</button><button class="btn ghost" id="test" type="button">Test keys</button></div>
+  <pre id="log"></pre>
+
+  <div class="card grp">
+    <h3>Session</h3>
+    <p class="note">Recordings only exist while the app is open. They disappear when you close it.</p>
+    <div class="row"><button class="btn ghost sm" id="wipe" type="button">Clear session</button></div>
+  </div>
+</div></section>
+
+</main>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(2,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{display:grid;justify-items:center;gap:2px;padding:8px 0 6px;font-size:12px;font-weight:700;color:var(--mute);text-decoration:none;min-height:54px}
+nav a svg{width:24px;height:24px}
+nav a.on{color:var(--pri)}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+<nav>
+  <a href="#" data-v="chat" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg>Record</a>
+  <a href="#settings" data-v="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</a>
+</nav>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- utilities ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('echo.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('echo.' + k, JSON.stringify(v)); } catch {} }
+};
+const DEF = { name:'', native:'Portuguese (Brazil)', prov:'gemini', gem:'', gemModel:'', an:'', anModel:'claude-sonnet-5-5', voice:'fish', fish:'', fishModel:'', speed:1, el:'', voiceMode:'clone', voiceId:'', voiceName:'', cloneId:'', sim:0.6, tts:'eleven_multilingual_v2', az:'', azRegion:'westeurope' };
+let cfg = { ...DEF, ...LS.get('cfg', {}) };
+let msgs = [];
+let cloneBlocked = '';            // reason, if ElevenLabs refused to clone in this session
+const fmt = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim();
+const cls = s => s == null ? '' : s >= 80 ? 's1' : s >= 60 ? 's2' : 's3';
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3400); }
+
+/* phrases to read: each one trains a few hard sounds (f) */
+const PHRASES = [
+  { t: 'The quick brown fox jumps over the lazy dog.', f: ['ð', 'ʌ', 'z'] },
+  { t: 'I think this is the third Thursday of the month.', f: ['θ', 'ð', 'ɝ'] },
+  { t: 'She sells fresh fish at the market on Sundays.', f: ['ʃ', 'ɛ', 'ʌ'] },
+  { t: 'Can you grab a cab and meet me at the bank?', f: ['æ', 'k'] },
+  { t: 'The ship is leaving, so please keep your seat.', f: ['ɪ', 'i'] },
+  { t: 'Would you like a cup of coffee or a glass of water?', f: ['ʊ', 'ʌ', 'ɑ', 't'] },
+  { t: 'Red roses grow really well near the river.', f: ['ɹ', 'oʊ'] },
+  { t: 'We went to the beach and walked for hours.', f: ['w', 'i', 'ɔ'] },
+  { t: 'The weather this weekend will be warm and windy.', f: ['ð', 'w', 'ɔ'] },
+  { t: 'He bought a hot dog and a large bottle of water.', f: ['ɑ', 'ɔ', 'ɾ'] },
+  { t: 'My brother and I watched three movies last night.', f: ['ð', 'θ', 'ʌ', 'æ'] },
+  { t: 'Could you put the books back on the shelf?', f: ['ʊ', 'ʊ', 'ɛ', 'l'] },
+  { t: 'It is a little bit better than I expected.', f: ['ɾ', 'ɪ', 'ɚ'] },
+  { t: 'The girl with the curly hair works at the bakery.', f: ['ɝ', 'ɚ', 'ɹ'] },
+  { t: 'Please leave the window open when you sleep.', f: ['i', 'oʊ', 'l'] },
+  { t: 'Thank you for helping me with this project.', f: ['θ', 'ð', 'h'] },
+  { t: 'They usually eat lunch around noon.', f: ['ð', 'ʒ', 'u'] },
+  { t: 'Bad habits are hard to break.', f: ['æ', 'h', 'ɑ'] },
+  { t: 'Let me check my schedule and call you back.', f: ['ɛ', 'tʃ', 'æ', 'l'] },
+  { t: 'The jazz club opens at eight and closes at two.', f: ['dʒ', 'æ', 'z'] },
+  { t: 'I usually wake up early, but today I was late.', f: ['ʒ', 'ɝ', 'eɪ'] },
+  { t: 'There are thirty-three thin trees in the park.', f: ['θ', 'ɹ', 'ɑ'] },
+  { t: 'How much does it cost to rent a car for a week?', f: ['aʊ', 'ʌ', 'ɑ'] },
+  { t: 'The kids played in the yard until it got dark.', f: ['eɪ', 'j', 'ɑ'] },
+  { t: 'I heard the news on the radio this morning.', f: ['h', 'ɝ', 'z', 'ŋ'] },
+  { t: 'Sorry, I didn\'t catch that. Could you say it again?', f: ['æ', 'tʃ', 'ʊ'] },
+  { t: 'We need to buy milk, bread, and a dozen eggs.', f: ['ɪ', 'ɛ', 'ʌ', 'z'] },
+  { t: 'The hotel is right across the street from the station.', f: ['h', 'ɹ', 'ʃ'] },
+  { t: 'Their house is bigger than ours, but ours is closer.', f: ['ð', 'aʊ', 'ɚ'] },
+  { t: 'I can\'t believe how fast the summer went by.', f: ['æ', 'v', 'ʌ'] },
+  { t: 'Turn left at the light and park behind the van.', f: ['ɝ', 'l', 'æ', 'v'] },
+  { t: 'Wash your hands before you touch the food.', f: ['ʃ', 'ʌ', 'tʃ', 'u'] },
+  { t: 'Both of them were born in the north of the country.', f: ['θ', 'ð', 'ɔ', 'ɹ'] },
+  { t: 'Life is too short to drink bad coffee.', f: ['aɪ', 'ɔ', 'æ', 'ɑ'] },
+  { t: 'The dog chased the cat up the tall tree.', f: ['ɔ', 'æ', 'ʌ', 'tʃ'] },
+  { t: 'Is this seat taken, or can I sit here?', f: ['ɪ', 'i', 'h'] },
+  { t: 'Please send me the file by the end of the day.', f: ['ɛ', 'aɪ', 'eɪ'] },
+  { t: 'I\'d rather walk than wait for the bus.', f: ['ð', 'ɔ', 'eɪ', 'ʌ'] },
+  { t: 'My favorite color is green, but I also love blue.', f: ['v', 'ɚ', 'i', 'l'] },
+  { t: 'The pizza was hot, cheesy, and absolutely delicious.', f: ['ɑ', 'tʃ', 'z', 'ʃ'] },
+  { t: 'Thirty thousand people watched the game on Thursday.', f: ['θ', 'aʊ', 'eɪ'] },
+  { t: 'She measured the table twice before she cut the wood.', f: ['ʒ', 'eɪ', 'ʌ', 'ʊ'] },
+  { t: 'We should leave now if we want to get there on time.', f: ['ʊ', 'i', 'ð', 'aɪ'] },
+  { t: 'Rain is expected tomorrow, so bring an umbrella.', f: ['eɪ', 'ɹ', 'ʌ'] },
+  { t: 'He laughed so hard that he almost fell off his chair.', f: ['æ', 'ɑ', 'ɛ', 'tʃ'] },
+  { t: 'Every morning I run along the river with my neighbor.', f: ['ɹ', 'ʌ', 'ɚ'] },
+  { t: 'The museum is closed on Mondays and holidays.', f: ['z', 'oʊ', 'ʌ'] },
+  { t: 'Do you want to watch a movie or go out for dinner?', f: ['w', 'ɑ', 'u', 'aʊ'] },
+  { t: 'The cheap sheep sleep in the shed.', f: ['tʃ', 'ʃ', 'i', 'ɛ'] },
+  { t: 'Three free throws were thrown through the hoop.', f: ['θ', 'ɹ', 'u'] },
+  { t: 'Can you believe it is already the end of the year?', f: ['v', 'ɛ', 'j', 'ɪ'] },
+  { t: 'I have been working here for almost three years.', f: ['ɝ', 'h', 'θ', 'ɪ'] },
+  { t: 'The man in the black hat sat on the mat.', f: ['æ', 'h'] },
+  { t: 'Let\'s meet at the café around the corner at four.', f: ['eɪ', 'aʊ', 'ɔ', 'ɹ'] },
+  { t: 'Good luck with your interview tomorrow.', f: ['ʊ', 'ʌ', 'ɚ', 'u'] },
+  { t: 'Whether the weather is warm or cold, we go walking.', f: ['ð', 'w', 'ɔ', 'ŋ'] },
+  { t: 'Put the butter on the bread, not on the table.', f: ['ʊ', 'ʌ', 'ɾ', 'eɪ'] },
+  { t: 'Their thoughts were with their family that evening.', f: ['ð', 'θ', 'æ', 'v'] },
+  { t: 'The hungry bear hunted for honey near the hill.', f: ['h', 'ʌ', 'ɛ', 'ɪ'] },
+  { t: 'Clean the kitchen, then we can relax on the couch.', f: ['i', 'ɪ', 'æ', 'aʊ'] }
+];
+const pickPhrase = (not) => { if (PHRASES.length < 2) return 0; let i; do { i = Math.floor(Math.random() * PHRASES.length); } while (i === not); return i; };
+let phraseIdx = pickPhrase(LS.get('lastPhrase', -1)); LS.set('lastPhrase', phraseIdx);
+const curPhrase = () => PHRASES[phraseIdx].t;
+function showPhrase() {
+  const p = PHRASES[phraseIdx]; $('#phrase').textContent = p.t;
+  $('#ptags').textContent = p.f.length ? 'Trains the sounds ' + [...new Set(p.f)].map(x => '/' + x + '/').join(' ') : '';
+}
+function nextPhrase() { phraseIdx = pickPhrase(phraseIdx); LS.set('lastPhrase', phraseIdx); showPhrase(); }
+
+/* friendly names for the sounds (IPA) */
+const PH = {'æ':'short A — cat','ɑ':'open A — father','ʌ':'short U — cup','ə':'schwa — about','ɪ':'short I — ship','i':'long E — sheep','ʊ':'short OO — book','u':'long OO — food','ɛ':'short E — bed','ɔ':'AW — thought','eɪ':'long A — day','oʊ':'long O — go','aɪ':'long I — my','aʊ':'OW — now','ɔɪ':'OY — boy','ɝ':'ER — bird','ɚ':'weak ER — better','ɾ':'American flap T — water','ɜ':'ER — bird','θ':'voiceless TH — think','ð':'voiced TH — this','ɹ':'American R — red','r':'American R — red','h':'breathy H — house','l':'L — light, ball','ŋ':'NG — sing','ʃ':'SH — she','ʒ':'ZH — vision','tʃ':'CH — church','dʒ':'J — judge','w':'W — we','j':'Y — yes','z':'Z — zoo','s':'S — see','t':'T — top','d':'D — day','v':'V — very','f':'F — fun','p':'P — pen','b':'B — boy','k':'K — cat','g':'G — go','ɡ':'G — go','m':'M — man','n':'N — no'};
+const phName = p => PH[p] || 'sound /' + p + '/';
+
+/* ---------- audio: playback ---------- */
+const player = new Audio(); player.preload = 'auto';
+const urls = new Map(); let curKey = null;
+const urlFor = (k, b) => { if (!urls.has(k)) urls.set(k, URL.createObjectURL(b)); return urls.get(k); };
+function blobFor(key) { const [id, kind] = key.split(':'); const m = msgs.find(x => x.id === id); return m && (kind === 'o' ? m.orig : m.tts); }
+function playKey(key) {
+  if (curKey === key && !player.paused) { player.pause(); return; }
+  const b = blobFor(key); if (!b) return;
+  if (curKey !== key) { player.src = urlFor(key, b); curKey = key; }
+  player.play().catch(() => toast('Could not play the audio.'));
+}
+function syncPlay() {
+  document.querySelectorAll('[data-play]').forEach(b => {
+    b.classList.toggle('on', b.dataset.play === curKey && !player.paused);
+    if (b.dataset.play === curKey) b.style.setProperty('--p', (player.duration ? player.currentTime / player.duration * 100 : 0) + '%');
+  });
+}
+['play', 'pause', 'ended', 'timeupdate'].forEach(e => player.addEventListener(e, syncPlay));
+player.addEventListener('ended', () => { player.currentTime = 0; syncPlay(); });
+
+/* ---------- audio: recording ---------- */
+function pickMime() { const c = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']; return window.MediaRecorder?.isTypeSupported ? c.find(m => MediaRecorder.isTypeSupported(m)) || '' : ''; }
+function makeRecorder() {
+  let stream, rec, chunks = [];
+  return {
+    async start() {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not allow recording. Open Echo from its https address.');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const mime = pickMime(); rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(250);
+    },
+    stop(cancel) {
+      return new Promise(res => {
+        const done = () => { stream?.getTracks().forEach(t => t.stop()); res(cancel || !chunks.length ? null : new Blob(chunks, { type: rec?.mimeType || chunks[0]?.type || 'audio/webm' })); };
+        if (rec && rec.state !== 'inactive') { rec.onstop = done; rec.stop(); } else done();
+      });
+    }
+  };
+}
+
+/* converts the recording to 16 kHz mono WAV (Gemini and Azure) */
+async function decode(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC();
+  try { const buf = await blob.arrayBuffer(); return await new Promise((res, rej) => { const p = ac.decodeAudioData(buf, res, rej); p?.catch?.(rej); }); }
+  finally { try { ac.close(); } catch {} }
+}
+function wavOf(x, rate = 16000) {
+  const v = new DataView(new ArrayBuffer(44 + x.length * 2));
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) { const s = Math.max(-1, Math.min(1, x[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([v], { type: 'audio/wav' });
+}
+async function toWav(blob, rate = 16000) {
+  const a = await decode(blob);
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const off = new OAC(1, Math.max(1, Math.ceil(a.duration * rate)), rate);
+  const src = off.createBufferSource(); src.buffer = a; src.connect(off.destination); src.start();
+  return wavOf((await off.startRendering()).getChannelData(0), rate);
+}
+const toWav16k = b => toWav(b, 16000);
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+async function duration(blob) { try { return (await decode(blob)).duration; } catch { return 0; } }
+const ext = b => b.type.includes('mp4') ? 'm4a' : b.type.includes('ogg') ? 'ogg' : b.type.includes('wav') ? 'wav' : 'webm';
+
+/* ---------- APIs ---------- */
+async function fail(name, r) {
+  let t = ''; try { t = await r.text(); } catch {}
+  let msg = t; try { const j = JSON.parse(t); msg = j.detail?.message || j.detail?.status || j.error?.message || j.message || (typeof j.detail === 'string' ? j.detail : t); } catch {}
+  const hint = r.status === 401 ? ' — check the key in Settings.' : r.status === 429 ? ' — rate limit reached, wait a moment.' : '';
+  const e = new Error(`${name} (${r.status}): ${String(msg).slice(0, 220)}${hint}`); e.status = r.status; e.raw = t; return e;
+}
+async function net(name, url, opt) {
+  let r; try { r = await fetch(url, opt); } catch { throw new Error(`${name}: no connection, or blocked by the browser.`); }
+  if (!r.ok) throw await fail(name, r); return r;
+}
+const parseJSON = t => { t = String(t || '').replace(/^```(?:json)?\s*|\s*```$/g, '').trim(); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('The AI replied in an unexpected format. Try again.'); } };
+
+/* minimal MessagePack: Fish Audio only accepts reference audio in this format */
+function mpack(v) {
+  const parts = []; const te = new TextEncoder();
+  const head = (...b) => parts.push(Uint8Array.from(b));
+  const len = (n, small, b8, b16, b32, smax) => n < smax && small != null ? head(small | n) : n < 256 && b8 ? head(b8, n) : n < 65536 ? head(b16, n >> 8, n & 255) : head(b32, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255);
+  const enc = x => {
+    if (x == null) head(0xc0);
+    else if (typeof x === 'boolean') head(x ? 0xc3 : 0xc2);
+    else if (typeof x === 'number') { if (Number.isInteger(x) && x >= 0 && x < 128) head(x); else { const d = new DataView(new ArrayBuffer(9)); d.setUint8(0, 0xcb); d.setFloat64(1, x); parts.push(new Uint8Array(d.buffer)); } }
+    else if (typeof x === 'string') { const b = te.encode(x); len(b.length, 0xa0, 0xd9, 0xda, 0xdb, 32); parts.push(b); }
+    else if (x instanceof Uint8Array) { len(x.length, null, 0xc4, 0xc5, 0xc6, 0); parts.push(x); }
+    else if (Array.isArray(x)) { len(x.length, 0x90, null, 0xdc, 0xdd, 16); x.forEach(enc); }
+    else { const ks = Object.keys(x).filter(k => x[k] !== undefined); len(ks.length, 0x80, null, 0xde, 0xdf, 16); ks.forEach(k => { enc(k); enc(x[k]); }); }
+  };
+  enc(v); return new Blob(parts, { type: 'application/msgpack' });
+}
+const FISH_MODELS = ['s3-pro-free', 's2.1-pro-free'];
+async function fishTTS(text, ref, refText) {
+  const body = { text, format: 'mp3', latency: 'normal', normalize: true, prosody: { speed: +cfg.speed || 1, volume: 0 } };
+  if (ref) body.references = [{ audio: new Uint8Array(await ref.arrayBuffer()), text: refText }];
+  const payload = mpack(body);
+  const models = cfg.fishModel ? [cfg.fishModel, ...FISH_MODELS.filter(m => m !== cfg.fishModel)] : FISH_MODELS;
+  let last;
+  for (const model of models) {
+    try {
+      const r = await net('Fish Audio', 'https://api.fish.audio/v1/tts', { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.fish, 'Content-Type': 'application/msgpack', model }, body: payload });
+      if (cfg.fishModel !== model) { cfg.fishModel = model; LS.set('cfg', cfg); }
+      return await r.blob();
+    } catch (e) { last = e; if (e.status !== 402 && e.status !== 400 && e.status !== 404) throw e; } // model unavailable or paid: try the next free one
+  }
+  throw last;
+}
+const fishSpeak = async m => { m.tts = await fishTTS(m.ai.corrected, await toWav(m.orig, 24000), m.transcript); m.ttsVoice = 'your voice'; urls.delete(m.id + ':n'); m.ttsErr = ''; };
+
+const EL = 'https://api.elevenlabs.io';
+const elH = () => ({ 'xi-api-key': cfg.el });
+async function elSTT(blob) {
+  const fd = new FormData(); fd.append('model_id', 'scribe_v2'); fd.append('language_code', 'en'); fd.append('tag_audio_events', 'false'); fd.append('file', blob, 'audio.' + ext(blob));
+  return (await net('ElevenLabs transcription', EL + '/v1/speech-to-text', { method: 'POST', headers: elH(), body: fd })).json();
+}
+async function elTTS(text, voiceId) {
+  const body = { text, model_id: cfg.tts, voice_settings: { stability: 0.5, similarity_boost: +cfg.sim, style: 0, use_speaker_boost: true } };
+  if (cfg.tts.includes('v2_5')) body.language_code = 'en';
+  return (await net('ElevenLabs voice', `${EL}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, { method: 'POST', headers: { ...elH(), 'content-type': 'application/json', accept: 'audio/mpeg' }, body: JSON.stringify(body) })).blob();
+}
+async function elVoices() { return (await net('ElevenLabs voices', EL + '/v1/voices', { headers: elH() })).json(); }
+async function elClone(blob, name) {
+  const fd = new FormData(); fd.append('name', name); fd.append('remove_background_noise', 'true'); fd.append('description', 'Created by the Echo app');
+  fd.append('files', blob, 'sample.' + ext(blob));
+  return (await net('ElevenLabs cloning', EL + '/v1/voices/add', { method: 'POST', headers: elH(), body: fd })).json();
+}
+const elDel = id => fetch(`${EL}/v1/voices/${encodeURIComponent(id)}`, { method: 'DELETE', headers: elH() }).catch(() => {});
+
+async function azure(wav, ref) {
+  const p = { ReferenceText: ref, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: true, EnableProsodyAssessment: true, PhonemeAlphabet: 'IPA' };
+  const h = btoa(unescape(encodeURIComponent(JSON.stringify(p))));
+  const url = `https://${encodeURIComponent(cfg.azRegion.trim())}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed`;
+  const j = await (await net('Azure', url, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': cfg.az.trim(), 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000', 'Pronunciation-Assessment': h, Accept: 'application/json' }, body: wav })).json();
+  if (j.RecognitionStatus && j.RecognitionStatus !== 'Success') throw new Error('Azure did not recognize speech (' + j.RecognitionStatus + ').');
+  const nb = j.NBest?.[0]; if (!nb) throw new Error('Azure returned no assessment.');
+  const g = (o, k) => o?.PronunciationAssessment?.[k] ?? o?.[k];
+  return { src: 'azure', scores: { pron: g(nb, 'PronScore'), acc: g(nb, 'AccuracyScore'), flu: g(nb, 'FluencyScore'), comp: g(nb, 'CompletenessScore'), pros: g(nb, 'ProsodyScore') },
+    words: (nb.Words || []).map(w => ({ w: w.Word, s: g(w, 'AccuracyScore'), e: g(w, 'ErrorType') || 'None', ph: (w.Phonemes || []).map(p => ({ p: p.Phoneme, s: g(p, 'AccuracyScore') })) })) };
+}
+
+const GEM = 'https://generativelanguage.googleapis.com/v1beta';
+async function gemModel() {
+  if (cfg.gemModel) return cfg.gemModel;
+  const j = await (await net('Gemini', GEM + '/models?pageSize=200', { headers: { 'x-goog-api-key': cfg.gem } })).json();
+  const ok = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''))
+    .filter(n => /flash/.test(n) && !/lite|image|tts|live|audio|thinking|exp|embed/.test(n));
+  const num = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  ok.sort((a, b) => num(b) - num(a) || /preview/.test(a) - /preview/.test(b));
+  if (!ok.length) throw new Error('Could not find a Gemini Flash model for this key. Type the model name in Settings.');
+  cfg.gemModel = ok[0]; LS.set('cfg', cfg); return ok[0];
+}
+async function gemini(parts, system) {
+  const model = await gemModel();
+  const r = await net('Gemini', `${GEM}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': cfg.gem, 'content-type': 'application/json' },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } }) });
+  const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  if (!t) throw new Error('Gemini did not answer (' + (j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'empty') + ').');
+  return parseJSON(t);
+}
+async function claude(prompt, system) {
+  const r = await net('Claude', 'https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': cfg.an, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: cfg.anModel || 'claude-sonnet-5-5', max_tokens: 2000, system, messages: [{ role: 'user', content: prompt }] }) });
+  const j = await r.json(); return parseJSON((j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
+}
+const aiReady = () => cfg.prov === 'gemini' ? !!cfg.gem : !!cfg.an;
+
+/* ---------- prompts ---------- */
+const SYS = `You are Echo, an American English (General American) pronunciation coach for non-native speakers. Be precise, practical and kind. Always write explanations in English. Reply with valid JSON only, with no text outside the JSON.`;
+const TASK = `Tasks:
+1. "changes": compare what the learner said with the target phrase. For each skipped, swapped or added word, one item {"from":"what they said, or — if skipped","to":"what the phrase asks for, or — if extra","why":"short, in English"}. Empty if they read it all.
+2. "feedback": 1 or 2 sentences in English saying where THIS reading went wrong in pronunciation, naming specific words. If it was great, say so.
+3. "focus": up to 3 sounds that went wrong, each {"ipa":"IPA symbol without slashes","word":"word from the phrase","tip":"practical tip in English: tongue, lip and jaw position, compared with a sound from the learner's native language"}.`;
+
+async function analyzeGemini(wavB64, target) {
+  const prompt = `Learner's native language: ${cfg.native || 'not given'}.
+Target phrase the learner should read out loud: "${target}"
+Listen to the audio: it is the learner reading that phrase.
+0. "heard": transcribe exactly what they said, even if it differs from the target phrase. If there is no speech, leave it empty.
+4. "scores": scores from 0 to 100 {"pron","acc","flu","pros","comp"} for overall pronunciation, accuracy of the sounds, fluency, intonation (rhythm and melody) and completeness (how much of the target phrase they said). Be as strict as an examiner: 90+ only for a native-sounding reading.
+5. "words": for EACH word of the TARGET PHRASE, in order: {"w","s","e"} with a 0-100 score and "e" = "None", "Mispronunciation" (said wrong) or "Omission" (not said). For words scoring below 80, also include "ph": [{"p":"American English IPA phoneme","s":score}] with the word's phonemes.
+${TASK}
+Formato: {"heard":"","changes":[],"feedback":"","focus":[],"scores":{},"words":[]}`;
+  const j = await gemini([{ inline_data: { mime_type: 'audio/wav', data: wavB64 } }, { text: prompt }], SYS);
+  const words = (j.words || []).map(w => ({ w: w.w, s: +w.s, e: /omission/i.test(w.e) ? 'Omission' : /mispron/i.test(w.e) ? 'Mispronunciation' : 'None', ph: (w.ph || []).map(p => ({ p: String(p.p || '').replace(/\//g, ''), s: +p.s })) }));
+  const sc = j.scores || {};
+  return { heard: String(j.heard || '').trim(), az: words.length ? { src: 'ia', scores: { pron: +sc.pron, acc: +sc.acc, flu: +sc.flu, pros: +sc.pros, comp: +sc.comp }, words } : null,
+    ai: { corrected: target, changes: j.changes || [], feedback: j.feedback || '', focus: j.focus || [] } };
+}
+async function analyzeText(m) {
+  const det = m.az ? m.az.words.map(w => `${w.w} ${Math.round(w.s)}${w.e !== 'None' ? ' [' + w.e + ']' : ''}${w.ph.filter(p => p.s < 70).length ? ' (' + w.ph.filter(p => p.s < 70).map(p => p.p + ' ' + Math.round(p.s)).join(', ') + ')' : ''}`).join(' | ') : '';
+  const prompt = `Learner's native language: ${cfg.native || 'not given'}.
+Target phrase the learner should read: "${m.target}"
+What they said (automatic transcript): "${m.transcript}"
+${det ? 'Measured phonetic scores (0-100) per word of the target phrase; IPA phonemes below 70 in parentheses:\n' + det : 'There is no phonetic assessment of the audio. Infer likely mistakes from the transcript, the target phrase and the native language, and make clear in the feedback that it is an estimate.'}
+${TASK}
+Formato: {"changes":[],"feedback":"","focus":[]}`;
+  const j = await claude(prompt, SYS); j.corrected = m.target; return j;
+}
+
+/* ---------- native version voice ---------- */
+let fallbackCache = null;
+async function americanVoice() {
+  if (cfg.voiceId) return { id: cfg.voiceId, name: cfg.voiceName || 'American voice' };
+  if (fallbackCache) return fallbackCache;
+  const vs = (await elVoices()).voices || [];
+  const v = vs.find(v => v.category === 'premade' && /american/i.test(v.labels?.accent || '')) || vs.find(v => v.category === 'premade') || vs[0];
+  if (!v) throw new Error('No voices available in your ElevenLabs account.');
+  return fallbackCache = { id: v.voice_id, name: v.name };
+}
+/* starts right away, in parallel with the analysis: clones the voice from the recording itself */
+async function getVoice(m) {
+  if (!cfg.el) return { err: 'Add your ElevenLabs key in Settings to hear the native version.' };
+  if (cfg.voiceMode === 'clone') {
+    if (cfg.cloneId) return { id: cfg.cloneId, name: 'your voice' };
+    if (!cloneBlocked) {
+      try { const j = await elClone(m.orig, 'Echo temporary'); return { id: j.voice_id, name: 'your voice', temp: true }; }
+      catch (e) {
+        if (e.status === 401 || e.status === 403 || /subscription|plan|upgrade|permission|not allowed|tier/i.test(e.raw || e.message)) cloneBlocked = 'Your ElevenLabs plan does not allow voice cloning (it needs Starter or higher), so an American voice was used.';
+        else m.cloneNote = 'Could not clone from this recording (' + e.message + '). An American voice was used.';
+      }
+    }
+    if (cloneBlocked) m.cloneNote = cloneBlocked;
+  }
+  try { return await americanVoice(); } catch (e) { return { err: e.message }; }
+}
+async function speak(m, voiceP) {
+  const v = await voiceP;
+  if (v.err) { m.ttsErr = v.err; return; }
+  try { m.tts = await elTTS(m.ai.corrected, v.id); m.ttsVoice = v.name; urls.delete(m.id + ':n'); m.ttsErr = ''; }
+  catch (e) { m.ttsErr = e.message; }
+  finally { if (v.temp) elDel(v.id); }
+}
+
+/* ---------- processing one recording ---------- */
+function stepsFor() {
+  const s = [cfg.prov === 'gemini' ? 'Listening and checking' : 'Transcribing'];
+  if (cfg.az) s.push('Measuring each sound');
+  if (cfg.prov !== 'gemini') s.push('Checking');
+  s.push(cfg.voice === 'fish' || (cfg.voiceMode === 'clone' && !cloneBlocked) ? 'Cloning your voice and speaking like a native' : 'Speaking like a native');
+  return s;
+}
+async function processMsg(m) {
+  m.status = 'proc'; m.err = ''; m.steps = stepsFor(); m.step = 0; m.ttsErr = ''; m.cloneNote = ''; update(m);
+  const next = () => { m.step++; update(m); };
+  const fish = cfg.voice === 'fish';
+  const voiceP = m.tts || fish ? null : getVoice(m);
+  try {
+    if (!aiReady()) throw new Error(cfg.prov === 'gemini' ? 'Add your Gemini key in Settings to analyze your recordings.' : 'Add your Anthropic key in Settings.');
+    if (cfg.prov === 'gemini') {
+      if (!m.ai) {
+        const r = await analyzeGemini(await b64(await toWav16k(m.orig)), m.target);
+        if (!r.heard) throw new Error('I did not hear any speech. Record again, closer to the microphone.');
+        m.transcript = r.heard; m.ai = r.ai; if (!m.az) m.az = r.az;
+      }
+      next();
+      if (cfg.az) { if (m.az?.src !== 'azure') try { m.az = await azure(await toWav16k(m.orig), m.target); } catch (e) { m.azErr = e.message; } next(); }
+    } else {
+      if (!cfg.el) throw new Error('With Claude, transcription uses ElevenLabs: add its key in Settings.');
+      if (!m.transcript) { const r = await elSTT(m.orig); m.transcript = String(r.text || '').trim(); }
+      if (!m.transcript) throw new Error('I did not hear any speech. Record again, closer to the microphone.');
+      next();
+      if (cfg.az) { if (m.az?.src !== 'azure') try { m.az = await azure(await toWav16k(m.orig), m.target); } catch (e) { m.azErr = e.message; } next(); }
+      if (!m.ai) m.ai = await analyzeText(m);
+      next();
+    }
+    m.ai.corrected = m.target;
+    if (fish && !m.tts) { if (!cfg.fish) m.ttsErr = 'Add your Fish Audio key in Settings to hear it in your voice.'; else try { await fishSpeak(m); } catch (e) { m.ttsErr = e.message; } }
+    else if (voiceP) await speak(m, voiceP);
+    m.status = 'done';
+  } catch (e) {
+    m.status = 'err'; m.err = e.message || String(e);
+    voiceP?.then(v => v?.temp && elDel(v.id));
+  }
+  update(m);
+  if (m.status === 'done' && m.tts && document.visibilityState === 'visible' && !R) playKey(m.id + ':n');
+}
+async function redoTTS(m) {
+  m.ttsErr = ''; m.ttsBusy = true; m.cloneNote = ''; update(m);
+  if (cfg.voice === 'fish') { if (!cfg.fish) m.ttsErr = 'Add your Fish Audio key in Settings.'; else try { await fishSpeak(m); } catch (e) { m.ttsErr = e.message; } }
+  else await speak(m, getVoice(m));
+  m.ttsBusy = false; update(m);
+}
+
+/* ---------- drawing the chat ---------- */
+const list = $('#list');
+function wordsHTML(m) {
+  if (!m.az?.words?.length) return `<p class="said">${esc(m.transcript)}</p>`;
+  return `<p class="said">${m.az.words.map((w, i) => `<button class="w ${w.e === 'Omission' ? 'om' : cls(w.s)}" data-w="${m.id}|${i}" aria-label="${esc(w.w)}, score ${Math.round(w.s)}">${esc(w.w)}</button>`).join(' ')}</p><div class="wd hide" id="wd-${m.id}"></div>`;
+}
+function chips(s, src) {
+  if (!s) return '';
+  const it = [['pron', 'Pronunciation'], ['acc', 'Accuracy'], ['flu', 'Fluency'], ['pros', 'Intonation'], ['comp', 'Completeness']].filter(([k]) => Number.isFinite(s[k]));
+  if (!it.length) return '';
+  return `<div class="chips">${it.map(([k, l], i) => `<span class="chip${i ? '' : ' big'}">${l} <b>${Math.round(s[k])}</b></span>`).join('')}</div><p class="src">${src === 'azure' ? 'Scores measured by Azure Speech' : 'Scores estimated by the AI listening to the audio'}</p>`;
+}
+function msgHTML(m) {
+  const time = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  let h = `<div class="me"><button class="pb" data-play="${m.id}:o" aria-label="Play your recording"><span class="ic"></span><span class="tx"><span class="lab">Your recording</span><span class="bar"><i></i></span></span><span class="dur">${fmt(m.dur)}</span></button>
+    <div class="meta"><span>${time}</span><button data-del="${m.id}">delete</button></div></div>`;
+  if (m.status === 'proc') {
+    h += `<div class="ai"><div class="steps">${(m.steps || []).map((s, i) => `<div class="${i < m.step ? 'done' : i === m.step ? 'now' : ''}">${esc(s)}</div>`).join('')}</div></div>`;
+  } else if (m.status === 'err') {
+    h += `<div class="ai err"><p class="fb">${esc(m.err)}</p><div class="row"><button class="btn sm" data-retry="${m.id}">Try again</button><a class="btn ghost sm" href="#settings" style="text-decoration:none">Settings</a></div></div>`;
+  } else if (m.status === 'done') {
+    const a = m.ai || {};
+    let nat;
+    if (m.tts) nat = `<button class="pb nat" data-play="${m.id}:n" aria-label="Play native version"><span class="ic"></span><span class="tx"><span class="lab">Native version${m.ttsVoice ? ' · ' + esc(m.ttsVoice) : ''}</span><span class="bar"><i></i></span></span><span class="dur"></span></button>`;
+    else if (m.ttsBusy) nat = `<div class="steps"><div class="now">Generating the native version</div></div>`;
+    else nat = `<div class="row"><button class="btn sm" data-tts="${m.id}">Generate native version</button>${m.ttsErr ? `<span class="note bad">${esc(m.ttsErr)}</span>` : ''}</div>`;
+    h += `<div class="ai">
+      <div><p class="k">How you read it · tap a word to see its sounds</p>${wordsHTML(m)}${norm(m.transcript) !== norm(m.target) && m.transcript ? `<p class="src">I heard: “${esc(m.transcript)}”</p>` : ''}</div>
+      <div><p class="k">Phrase of the day, like a native</p><p class="fix" lang="en">${esc(a.corrected)}</p>${(a.changes || []).length ? `<ul class="chg">${a.changes.map(c => `<li><s>${esc(c.from)}</s> → <b>${esc(c.to)}</b> <span>${esc(c.why)}</span></li>`).join('')}</ul>` : ''}</div>
+      ${nat}
+      ${m.cloneNote ? `<p class="src">${esc(m.cloneNote)}</p>` : ''}
+      ${a.feedback ? `<div><p class="k">Where your reading went wrong</p><p class="fb">${esc(a.feedback)}</p></div>` : ''}
+      ${(a.focus || []).map(f => `<div class="fo"><b>/${esc(String(f.ipa || '').replace(/\//g, ''))}/</b>${f.word ? ` in “${esc(f.word)}”` : ''} — ${esc(f.tip)}</div>`).join('')}
+      ${chips(m.az?.scores, m.az?.src)}
+      ${m.azErr ? `<p class="src">Azure: ${esc(m.azErr)}</p>` : ''}
+      ${m.target === curPhrase() ? '<div class="row"><button class="btn ghost sm" data-nextp="1">Next phrase</button><span class="note">or record this one again</span></div>' : ''}
+    </div>`;
+  }
+  return h;
+}
+function update(m) {
+  let el = document.getElementById('m-' + m.id);
+  if (!el) { el = document.createElement('div'); el.id = 'm-' + m.id; el.style.display = 'contents'; list.querySelector('.setup')?.remove(); list.querySelector('.demo')?.remove(); list.append(el); }
+  el.innerHTML = msgHTML(m); syncPlay();
+}
+function renderList() {
+  list.innerHTML = '';
+  if (!msgs.length) list.innerHTML = setupHTML() + demoHTML();
+  for (const m of msgs) update(m);
+  list.scrollTop = msgs.length ? list.scrollHeight : 0;
+}
+function setupHTML() {
+  const need = [];
+  if (!aiReady()) need.push(cfg.prov === 'gemini' ? 'Paste your free Gemini key' : 'Paste your Anthropic key');
+  if (cfg.voice === 'fish' ? !cfg.fish : !cfg.el) need.push(cfg.voice === 'fish' ? 'Paste your free Fish Audio key' : 'Paste your ElevenLabs key');
+  return `<div class="setup"><h2>${cfg.name ? 'Hi, ' + esc(cfg.name) + '!' : 'Welcome to Echo'}</h2>
+  <p class="note">Read the phrase of the day at the top out loud. Echo plays it back with American pronunciation in your own voice and shows you right away where your reading went wrong.</p>
+  ${need.length ? `<ol>${need.map(n => `<li>${esc(n)}</li>`).join('')}</ol><a class="btn" href="#settings" style="text-decoration:none;text-align:center">Open settings</a>` : '<p class="note"><b>All set.</b> Hold the mic and read the phrase.</p>'}</div>`;
+}
+function demoHTML() {
+  const w = [['I', 92], ['went', 74], ['to', 90], ['the', 58], ['beach', 46], ['yesterday', 81]];
+  return `<div class="demo" style="display:contents"><p class="ex" style="align-self:center">EXAMPLE · this is how your result will look</p><div class="ai">
+    <div><p class="k">How you read it</p><p class="said">${w.map(([x, s]) => `<span class="w ${cls(s)}">${x}</span>`).join(' ')}</p><p class="src">I heard: “I have went to the beach yesterday”</p></div>
+    <div><p class="k">Phrase of the day, like a native</p><p class="fix">I went to the beach yesterday.</p><ul class="chg"><li><s>have went</s> → <b>went</b> <span>you added “have”</span></li></ul></div>
+    <div class="pb nat" style="pointer-events:none"><span class="ic"></span><span class="tx"><span class="lab">Native version · your voice</span><span class="bar"><i></i></span></span></div>
+    <div><p class="k">Where your reading went wrong</p><p class="fb">The “ea” in “beach” came out short, and “the” sounded like “de”. You also added “have”.</p></div>
+    <div class="fo"><b>/i/</b> in “beach” — stretch the “ee” and smile a little; too short and it becomes a different word.</div>
+    <div class="fo"><b>/ð/</b> in “the” — put the tip of your tongue between your teeth and push air out with your voice on.</div></div></div>`;
+}
+
+/* chat clicks */
+list.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.nextp) { nextPhrase(); msgs.forEach(update); toast('New phrase at the top.'); }
+  else if (t.dataset.play) playKey(t.dataset.play);
+  else if (t.dataset.retry) { const m = msgs.find(x => x.id === t.dataset.retry); if (m) processMsg(m); }
+  else if (t.dataset.tts) { const m = msgs.find(x => x.id === t.dataset.tts); if (m) redoTTS(m); }
+  else if (t.dataset.del) { const id = t.dataset.del; msgs = msgs.filter(x => x.id !== id); if (curKey?.startsWith(id)) player.pause(); renderList(); }
+  else if (t.dataset.w) {
+    const [id, i] = t.dataset.w.split('|'); const m = msgs.find(x => x.id === id); const w = m?.az?.words?.[+i]; const box = document.getElementById('wd-' + id); if (!w || !box) return;
+    if (box.dataset.i === i && !box.classList.contains('hide')) { box.classList.add('hide'); return; }
+    box.dataset.i = i; box.classList.remove('hide');
+    const er = { Mispronunciation: 'mispronounced', Omission: 'skipped word', Insertion: 'extra word', UnexpectedBreak: 'unexpected pause', MissingBreak: 'missing pause', Monotone: 'monotone' };
+    box.innerHTML = `<b>${esc(w.w)}</b> · score ${Math.round(w.s)}${w.e && w.e !== 'None' ? ' · ' + esc(er[w.e] || w.e) : ''}<br>${(w.ph || []).length ? w.ph.map(p => `<span class="ph ${cls(p.s)}" title="${esc(phName(p.p))}">/${esc(p.p)}/ ${Math.round(p.s)}</span>`).join('') : '<span class="note">Word pronounced well.</span>'}${(w.ph || []).filter(p => p.s < 60).map(p => `<br><span class="note">/${esc(p.p)}/ = ${esc(phName(p.p))}</span>`).join('')}`;
+  }
+});
+
+/* ---------- WhatsApp-style recording ---------- */
+const MAX = 30; const comp = $('#comp'), hint = $('#hint'), mic = $('#mic'), cancelB = $('#cancel');
+let R = null, t0 = 0, tick = 0, mode = null, downAt = 0, startX = 0, starting = null;
+function recUI(on, locked) {
+  comp.classList.toggle('rec', on); comp.classList.toggle('locked', !!locked); cancelB.classList.toggle('hide', !locked);
+  mic.setAttribute('aria-label', on ? (locked ? 'Send recording' : 'Release to send') : 'Record');
+  if (!on) hint.innerHTML = '<b>Hold</b> and read the phrase out loud · or tap once';
+}
+function drawRec() {
+  const s = (performance.now() - t0) / 1000;
+  hint.innerHTML = `<span class="dot"></span>${fmt(s)} <span style="font-weight:400;color:var(--mute)">${mode === 'lock' ? '· tap again to send' : '· slide ← to cancel'}</span>`;
+  if (s >= MAX) finish(false);
+}
+function begin() {
+  player.pause();
+  R = makeRecorder(); t0 = performance.now();
+  starting = R.start().then(() => { t0 = performance.now(); tick = setInterval(drawRec, 200); drawRec(); })
+    .catch(e => { R = null; mode = null; recUI(false); toast(e.name === 'NotAllowedError' ? 'Allow the microphone to record.' : e.message); });
+  recUI(true, mode === 'lock');
+}
+async function finish(cancel) {
+  if (!R) return; const r = R; R = null; clearInterval(tick); const was = mode; mode = null; recUI(false);
+  try { await starting; } catch {}
+  const secs = (performance.now() - t0) / 1000; const blob = await r.stop(cancel);
+  if (!blob) return;
+  if (secs < 0.8 && was !== 'lock') { toast('Too short — hold while you speak.'); return; }
+  const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), orig: blob, dur: secs, status: 'proc', target: curPhrase() };
+  msgs.push(m); update(m); list.scrollTop = list.scrollHeight;
+  duration(blob).then(d => { if (d) { m.dur = d; update(m); } });
+  await processMsg(m); list.scrollTop = list.scrollHeight;
+}
+mic.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (mode === 'lock') { finish(false); return; }
+  if (R) return;
+  mic.setPointerCapture?.(e.pointerId); downAt = performance.now(); startX = e.clientX; mode = 'hold'; begin();
+});
+mic.addEventListener('pointermove', e => { if (mode === 'hold' && R && startX - e.clientX > 90) { finish(true); toast('Recording canceled'); } });
+mic.addEventListener('pointerup', () => {
+  if (mode !== 'hold' || !R) return;
+  if (performance.now() - downAt < 350) { mode = 'lock'; recUI(true, true); drawRec(); } else finish(false);
+});
+mic.addEventListener('pointercancel', () => { if (mode === 'hold') finish(true); });
+mic.addEventListener('contextmenu', e => e.preventDefault());
+mic.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (mode === 'lock') finish(false); else if (!R) { mode = 'lock'; begin(); } } });
+cancelB.addEventListener('click', () => { finish(true); toast('Recording canceled'); });
+
+/* ---------- settings ---------- */
+const F = { cName: 'name', cNative: 'native', kGem: 'gem', mGem: 'gemModel', kAn: 'an', mAn: 'anModel', kEl: 'el', kFish: 'fish', kAz: 'az', rAz: 'azRegion', tm: 'tts', sim: 'sim', spd: 'speed' };
+function fillCfg() {
+  for (const [id, k] of Object.entries(F)) $('#' + id).value = cfg[k] ?? '';
+  $('#simV').textContent = Math.round(cfg.sim * 100) + '%'; $('#spdV').textContent = (+cfg.speed).toFixed(2).replace(/0$/, '') + '×';
+  const fish = cfg.voice === 'fish';
+  $('#pFish').classList.toggle('on', fish); $('#pEl').classList.toggle('on', !fish);
+  $('#fishBox').classList.toggle('hide', !fish); $('#elBox').classList.toggle('hide', fish);
+  $('#pGem').classList.toggle('on', cfg.prov === 'gemini'); $('#pCla').classList.toggle('on', cfg.prov !== 'gemini');
+  $('#gemBox').classList.toggle('hide', cfg.prov !== 'gemini'); $('#claBox').classList.toggle('hide', cfg.prov === 'gemini');
+  const clone = cfg.voiceMode === 'clone';
+  $('#vmClone').classList.toggle('on', clone); $('#vmFixed').classList.toggle('on', !clone);
+  $('#vmNote').textContent = clone
+    ? (cfg.cloneId ? 'Using your long sample.' : 'For each recording, Echo clones your voice from that recording and deletes the clone right after. Cloning needs the ElevenLabs Starter plan; on the free plan it uses the American voice below.')
+    : 'The corrected version is spoken by the American voice chosen below.';
+  $('#vLab').textContent = clone ? 'Backup American voice' : 'American voice';
+  $('#cloneCard').classList.toggle('hide', !clone || fish);
+  $('#cHave').classList.toggle('hide', !cfg.cloneId);
+  const sel = $('#vSel'); if (cfg.voiceId && ![...sel.options].some(o => o.value === cfg.voiceId)) sel.add(new Option(cfg.voiceName || cfg.voiceId, cfg.voiceId));
+  sel.value = cfg.voiceId;
+}
+function readCfg() {
+  const oldGem = cfg.gem, oldEl = cfg.el;
+  for (const [id, k] of Object.entries(F)) { const v = $('#' + id).value; cfg[k] = k === 'sim' || k === 'speed' ? +v : v.trim(); }
+  if (cfg.gem !== oldGem && !$('#mGem').value.trim()) cfg.gemModel = '';
+  if (cfg.el !== oldEl) { cloneBlocked = ''; fallbackCache = null; }
+  const o = $('#vSel').selectedOptions[0]; if (o && o.value) { cfg.voiceId = o.value; cfg.voiceName = o.textContent.replace(/ ·.*$/, ''); }
+  LS.set('cfg', cfg);
+}
+$('#spd').addEventListener('input', e => $('#spdV').textContent = (+e.target.value).toFixed(2).replace(/0$/, '') + '×');
+$('#pFish').onclick = () => { readCfg(); cfg.voice = 'fish'; LS.set('cfg', cfg); fillCfg(); };
+$('#pEl').onclick = () => { readCfg(); cfg.voice = 'el'; LS.set('cfg', cfg); fillCfg(); };
+$('#sim').addEventListener('input', e => $('#simV').textContent = Math.round(e.target.value * 100) + '%');
+$('#pGem').onclick = () => { readCfg(); cfg.prov = 'gemini'; LS.set('cfg', cfg); fillCfg(); };
+$('#pCla').onclick = () => { readCfg(); cfg.prov = 'claude'; LS.set('cfg', cfg); fillCfg(); };
+$('#vmClone').onclick = () => { readCfg(); cfg.voiceMode = 'clone'; LS.set('cfg', cfg); fillCfg(); };
+$('#vmFixed').onclick = () => { readCfg(); cfg.voiceMode = 'fixed'; LS.set('cfg', cfg); fillCfg(); };
+$('#save').onclick = () => { readCfg(); fillCfg(); toast('Saved on this device.'); if (!msgs.length) renderList(); $('#sub').textContent = cfg.name ? `Hi, ${cfg.name} · your English, your voice` : 'Your English, in your own voice'; };
+async function loadVoices() {
+  readCfg(); if (!cfg.el) { $('#vMsg').textContent = 'Paste your ElevenLabs key first.'; return; }
+  $('#vMsg').textContent = 'Loading…';
+  try {
+    const vs = (await elVoices()).voices || [];
+    const pool = vs.filter(v => v.category !== 'cloned' || v.voice_id === cfg.cloneId).filter(v => !/^Echo tempor/.test(v.name));
+    const am = pool.filter(v => /american/i.test(v.labels?.accent || ''));
+    const use = am.length ? am : pool;
+    const sel = $('#vSel'); sel.innerHTML = '';
+    const g = v => v.labels?.gender === 'male' ? ' · male' : v.labels?.gender === 'female' ? ' · female' : '';
+    use.forEach(v => sel.add(new Option(v.name + g(v), v.voice_id)));
+    if (!use.length) sel.add(new Option('No voices found', ''));
+    sel.value = use.some(v => v.voice_id === cfg.voiceId) ? cfg.voiceId : (use[0]?.voice_id || '');
+    readCfg(); fillCfg();
+    $('#vMsg').textContent = use.length + ' voices';
+    vs.filter(v => /^Echo tempor/.test(v.name)).forEach(v => elDel(v.voice_id)); // clean up leftovers
+  } catch (e) { $('#vMsg').textContent = e.message; }
+}
+$('#vLoad').onclick = () => loadVoices();
+$('#vSel').onchange = () => readCfg();
+$('#test').onclick = async () => {
+  readCfg(); const log = $('#log'); const out = []; const say = s => { out.push(s); log.textContent = out.join('\n'); };
+  log.textContent = 'Testing…';
+  if (cfg.prov === 'gemini') { if (!cfg.gem) say('Gemini: no key'); else try { const m = await gemModel(); say('✓ Gemini ok · model ' + m); $('#mGem').placeholder = m; } catch (e) { say('✗ ' + e.message); } }
+  else { if (!cfg.an) say('Claude: no key'); else try { await claude('Reply {"ok":true}', 'Reply with JSON only.'); say('✓ Claude ok'); } catch (e) { say('✗ ' + e.message); } }
+  if (cfg.voice === 'fish') { if (!cfg.fish) say('Fish Audio: no key'); else try { await fishTTS('Hi!', null); say('✓ Fish Audio ok · model ' + cfg.fishModel); } catch (e) { say('✗ ' + e.message); } }
+  else if (!cfg.el) say('ElevenLabs: no key');
+  else try {
+    const j = await (await net('ElevenLabs', EL + '/v1/user/subscription', { headers: elH() })).json();
+    say(`✓ ElevenLabs ok · plan ${j.tier || '?'} · ${j.character_count ?? '?'} of ${j.character_limit ?? '?'} credits used this month`);
+    if (j.can_use_instant_voice_cloning === false) { cloneBlocked = 'Your ElevenLabs plan does not allow voice cloning (it needs Starter or higher), so an American voice was used.'; say('  · this plan does not allow voice cloning: the native version will use an American voice'); }
+    else if (j.can_use_instant_voice_cloning === true) say('  · voice cloning enabled');
+  } catch (e) { say('✗ ' + e.message); }
+  if (cfg.az) try { await azure(wavOf(new Float32Array(16000)), 'test').catch(e => { if (!/recognize/.test(e.message)) throw e; }); say('✓ Azure ok'); } catch (e) { say('✗ ' + e.message); }
+};
+
+/* long sample (optional) */
+let CR = null, cBlob = null, cT = 0, cTick = 0;
+$('#cRec').onclick = async () => {
+  if (CR) { clearInterval(cTick); const r = CR; CR = null; cBlob = await r.stop(false); $('#cRec').textContent = 'Record again'; const s = (performance.now() - cT) / 1000;
+    $('#cTime').textContent = fmt(s) + (s < 20 ? ' · too short, record at least 20 s' : ''); $('#cPlay').classList.toggle('hide', !cBlob); $('#cMake').classList.toggle('hide', !cBlob || s < 20); return; }
+  try { CR = makeRecorder(); await CR.start(); cT = performance.now(); $('#cRec').textContent = 'Stop'; cTick = setInterval(() => { const s = (performance.now() - cT) / 1000; $('#cTime').textContent = '● ' + fmt(s); if (s > 120) $('#cRec').click(); }, 250); }
+  catch (e) { CR = null; $('#cMsg').textContent = e.name === 'NotAllowedError' ? 'Allow the microphone.' : e.message; }
+};
+$('#cPlay').onclick = () => { if (!cBlob) return; player.src = URL.createObjectURL(cBlob); curKey = null; player.play().catch(() => {}); };
+$('#cMake').onclick = async () => {
+  readCfg(); if (!cfg.el) { $('#cMsg').textContent = 'Paste your ElevenLabs key first.'; return; }
+  const b = $('#cMake'); b.disabled = true; $('#cMsg').textContent = 'Creating your voice…';
+  try {
+    const j = await elClone(cBlob, 'Echo — ' + (cfg.name || 'my voice'));
+    if (cfg.cloneId) elDel(cfg.cloneId);
+    cfg.cloneId = j.voice_id; cfg.voiceMode = 'clone'; LS.set('cfg', cfg); fillCfg();
+    $('#cMsg').innerHTML = '<span class="ok">Done! The native version now uses this sample.</span>' + (j.requires_verification ? ' ElevenLabs asked you to verify the voice on its website.' : '');
+  } catch (e) { $('#cMsg').textContent = /401|403|subscription|plan|permission|upgrade/i.test(e.message) ? 'ElevenLabs refused: voice cloning needs the Starter plan or higher. ' + e.message : e.message; }
+  b.disabled = false;
+};
+$('#cForget').onclick = () => { if (cfg.cloneId) elDel(cfg.cloneId); cfg.cloneId = ''; LS.set('cfg', cfg); fillCfg(); $('#cMsg').textContent = 'Sample deleted. Echo is back to cloning from each recording.'; };
+$('#wipe').onclick = () => { player.pause(); msgs = []; urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); renderList(); toast('Session cleared.'); };
+
+/* ---------- navigation ---------- */
+function go(v, push = true) {
+  for (const k of ['chat', 'cfg']) $('#' + k).classList.toggle('hide', k !== v);
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  if (push) history.replaceState(null, '', v === 'cfg' ? '#settings' : location.pathname);
+  if (v === 'cfg') fillCfg();
+  if (v === 'chat' && !msgs.length) renderList();
+}
+document.querySelector('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); go(a.dataset.v); });
+document.addEventListener('click', e => { const a = e.target.closest('a[href="#settings"]'); if (a && !a.closest('nav')) { e.preventDefault(); go('cfg'); } });
+const fromHash = () => go(location.hash === '#settings' ? 'cfg' : 'chat', false);
+addEventListener('hashchange', fromHash);
+
+/* ---------- startup ---------- */
+showPhrase(); $('#nextP').onclick = () => { nextPhrase(); msgs.forEach(update); };
+renderList(); fromHash();
+if (cfg.name) $('#sub').textContent = `Hi, ${cfg.name} · your English, your voice`;
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
