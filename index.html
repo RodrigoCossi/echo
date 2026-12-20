@@ -424,9 +424,11 @@ async function fail(name, r) {
 }
 async function net(name, url, opt, timeoutSec = 60) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutSec * 1000);
+  const outer = opt?.signal; if (outer) { if (outer.aborted) ctl.abort(); else outer.addEventListener('abort', () => ctl.abort()); }
   let r;
   try { r = await fetch(url, { ...opt, signal: ctl.signal }); }
   catch (e) {
+    if (outer?.aborted) { const c = new Error('canceled'); c.canceled = true; throw c; }
     const err = ctl.signal.aborted
       ? new Error(`${name}: no answer after ${timeoutSec} seconds. The service may be busy, or your connection is slow. Try again.`)
       : new Error(`${name}: the connection failed or was dropped. Check your internet connection and try again.`);
@@ -503,58 +505,87 @@ async function azure(wav, ref) {
 }
 
 const GEM = 'https://generativelanguage.googleapis.com/v1beta';
-/* Flash models this key can use, best first. Stable models come before previews: previews are more often overloaded. */
+/* Flash models this key can use, fastest-looking first: the model that answered last time, then stable Flash, then Flash-Lite, then previews. */
 let gemList = null;
+const verOf = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
 async function gemModels() {
   if (gemList) return gemList;
-  const j = await (await net('Gemini', GEM + '/models?pageSize=200', { headers: { 'x-goog-api-key': cfg.gem } }, 30)).json();
+  const j = await (await net('Gemini', GEM + '/models?pageSize=200', { headers: { 'x-goog-api-key': cfg.gem } }, 20)).json();
   const ok = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''))
-    .filter(n => /flash/.test(n) && !/lite|image|tts|live|audio|thinking|exp|embed/.test(n));
-  const num = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
-  ok.sort((a, b) => /preview/.test(a) - /preview/.test(b) || num(b) - num(a));
+    .filter(n => /flash/.test(n) && !/image|tts|live|audio|thinking|exp|embed|robotics|computer/.test(n));
+  const rank = n => (/preview/.test(n) ? 2 : 0) + (/lite/.test(n) ? 1 : 0);
+  ok.sort((a, b) => rank(a) - rank(b) || verOf(b) - verOf(a));
+  const fast = LS.get('gemFast', ''); if (ok.includes(fast)) ok.unshift(...ok.splice(ok.indexOf(fast), 1));
   if (!ok.length && !cfg.gemModel) throw new Error('Could not find a Gemini Flash model for this key. Type the model name in Settings.');
   return gemList = ok;
 }
-/* the model typed in Settings goes first; the others are backups for when it is busy */
+/* the model typed in Settings goes first; the others are backups for when it is busy or slow */
 async function gemModel() { return cfg.gemModel || (await gemModels())[0]; }
 async function gemCandidates() {
   let all = []; try { all = await gemModels(); } catch (e) { if (!cfg.gemModel) throw e; }
-  return [...new Set([cfg.gemModel, ...all].filter(Boolean))].slice(0, 3);
+  const main = all.filter(n => !/lite/.test(n)), lite = all.filter(n => /lite/.test(n));
+  return [...new Set([cfg.gemModel, ...main.slice(0, 2), lite[0], ...all].filter(Boolean))].slice(0, 3);
 }
-/* keep thinking short: long thinking made the analysis take minutes and the connection drop */
-function thinkingFor(model) {
-  const v = parseFloat((model.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
-  if (v >= 3) return { thinkingLevel: 'low' };
-  if (v >= 2.5) return { thinkingBudget: /pro/.test(model) ? 128 : 0 };
-  return null;
+/* thinking as short as each model allows: long thinking made the analysis take minutes */
+function thinkingSteps(model) {
+  const v = verOf(model);
+  if (v >= 3) return [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, null];
+  if (v >= 2.5) return [{ thinkingBudget: /pro/.test(model) ? 128 : 0 }, null];
+  return [null];
 }
-const noThink = new Set();         // models that reject thinkingConfig
-const busy = e => e.status === 503 || e.status === 500 || e.status === 429 || e.net;
+const thinkPick = new Map();       // model -> index into thinkingSteps that it accepted
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let gemOnStatus = null;            // optional callback to show progress while retrying
-async function gemini(parts, system, timeoutSec = 90) {
+let gemOnStatus = null;            // optional callback to show progress
+/* Tries the first model; if it fails, or has not answered within HEDGE seconds, starts the next one in parallel. First good answer wins. */
+const HEDGE = 12;
+async function gemini(parts, system, timeoutSec = 40) {
   const body = th => { const gc = { responseMimeType: 'application/json', temperature: 0.3 }; if (th) gc.thinkingConfig = th;
     return JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: gc }); };
-  const call = model => net('Gemini', `${GEM}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': cfg.gem, 'content-type': 'application/json' },
-    body: body(!noThink.has(model) && thinkingFor(model)) }, timeoutSec);
   const models = await gemCandidates();
-  let r, last;
-  outer: for (const [mi, model] of models.entries()) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try { r = await call(model); break outer; }
-      catch (e) {
-        last = e;
-        if (e.status === 400 && !noThink.has(model) && /think/i.test(e.raw || e.message)) { noThink.add(model); attempt--; continue; }
-        if (!busy(e)) throw e;
-        if (attempt === 0) { gemOnStatus?.('Gemini is busy, trying again'); await wait(e.net ? 500 : 2500); }
-        else if (mi < models.length - 1) gemOnStatus?.('Gemini is busy, switching to ' + models[mi + 1]);
+  const stop = new AbortController();
+  const one = async model => {
+    const steps = thinkingSteps(model);
+    for (let i = thinkPick.get(model) ?? 0; i < steps.length; i++) {
+      try {
+        const r = await net('Gemini', `${GEM}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': cfg.gem, 'content-type': 'application/json' },
+          body: body(steps[i]), signal: stop.signal }, timeoutSec);
+        thinkPick.set(model, i);
+        const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+        if (!t) throw new Error('Gemini did not answer (' + (j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'empty') + ').');
+        return { model, t };
+      } catch (e) {
+        if (e.status === 400 && /think/i.test(e.raw || e.message) && i < steps.length - 1) continue;   // model rejects this thinking setting: try the next one
+        e.model = model; throw e;
       }
     }
-  }
-  if (!r) { if (last?.status === 503 || last?.status === 500) last.message = 'Gemini is overloaded right now (all ' + models.length + ' models tried). Wait a minute and tap Try again.'; throw last; }
-  const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-  if (!t) throw new Error('Gemini did not answer (' + (j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'empty') + ').');
-  return parseJSON(t);
+  };
+  return new Promise((resolve, reject) => {
+    let next = 0, running = 0, done = false, last, hedge;
+    const fatal = e => e.status === 400 || e.status === 401 || e.status === 403;
+    const launch = () => {
+      clearTimeout(hedge);
+      if (done || next >= models.length) return;
+      const model = models[next++]; running++;
+      if (next > 1) gemOnStatus?.('Still waiting, also trying ' + model);
+      if (next < models.length) hedge = setTimeout(launch, HEDGE * 1000);
+      one(model).then(res => {
+        if (done) return; done = true; clearTimeout(hedge); stop.abort();
+        if (!cfg.gemModel) LS.set('gemFast', res.model);
+        try { resolve(parseJSON(res.t)); } catch (e) { reject(e); }
+      }, e => {
+        running--; if (done || e.canceled) return;
+        last = e;
+        if (fatal(e) && e.status !== 400) { done = true; clearTimeout(hedge); stop.abort(); reject(e); return; }
+        if (next < models.length) launch();
+        else if (!running) {
+          done = true;
+          if (e.status === 503 || e.status === 500 || e.status === 429) e.message = 'Gemini is overloaded right now (tried ' + models.length + ' models). Wait a minute and tap Try again.';
+          reject(last);
+        }
+      });
+    };
+    launch();
+  });
 }
 async function claude(prompt, system) {
   const r = await net('Claude', 'https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': cfg.an, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' },
