@@ -535,22 +535,26 @@ function thinkingSteps(model) {
 }
 const thinkPick = new Map();       // model -> index into thinkingSteps that it accepted
 const wait = ms => new Promise(r => setTimeout(r, ms));
+let lastGem = null;               // which model answered and how long it took, shown under the result
 let gemOnStatus = null;            // optional callback to show progress
 /* Tries the first model; if it fails, or has not answered within HEDGE seconds, starts the next one in parallel. First good answer wins. */
 const HEDGE = 12;
 async function gemini(parts, system, timeoutSec = 40) {
-  const body = th => { const gc = { responseMimeType: 'application/json', temperature: 0.3 }; if (th) gc.thinkingConfig = th;
+  /* Gemini 3 must keep its default temperature (1.0): lower values make it loop, writing until the token limit, which took minutes.
+     maxOutputTokens caps any runaway answer; a full analysis needs well under 3,000. */
+  const body = (th, model) => { const gc = { responseMimeType: 'application/json', maxOutputTokens: 4096 }; if (verOf(model) < 3) gc.temperature = 0.3; if (th) gc.thinkingConfig = th;
     return JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: gc }); };
   const models = await gemCandidates();
-  const stop = new AbortController();
+  const stop = new AbortController(); const t0 = performance.now();
   const one = async model => {
     const steps = thinkingSteps(model);
     for (let i = thinkPick.get(model) ?? 0; i < steps.length; i++) {
       try {
         const r = await net('Gemini', `${GEM}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': cfg.gem, 'content-type': 'application/json' },
-          body: body(steps[i]), signal: stop.signal }, timeoutSec);
+          body: body(steps[i], model), signal: stop.signal }, timeoutSec);
         thinkPick.set(model, i);
         const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+        if (j.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw Object.assign(new Error('Gemini wrote an answer that was too long (' + model + '). Tap Try again.'), { status: 500 });
         if (!t) throw new Error('Gemini did not answer (' + (j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'empty') + ').');
         return { model, t };
       } catch (e) {
@@ -571,6 +575,7 @@ async function gemini(parts, system, timeoutSec = 40) {
       one(model).then(res => {
         if (done) return; done = true; clearTimeout(hedge); stop.abort();
         if (!cfg.gemModel) LS.set('gemFast', res.model);
+        lastGem = { model: res.model, s: (performance.now() - t0) / 1000 };
         try { resolve(parseJSON(res.t)); } catch (e) { reject(e); }
       }, e => {
         running--; if (done || e.canceled) return;
@@ -680,7 +685,7 @@ async function processMsg(m) {
       if (!m.ai) {
         const label = m.steps[0]; gemOnStatus = t => { m.steps[0] = t; update(m); };
         const r = await analyzeGemini(await b64(await toWav16k(m.orig)), m.target);
-        gemOnStatus = null; m.steps[0] = label;
+        gemOnStatus = null; m.steps[0] = label; m.gemInfo = lastGem;
         if (!r.heard) throw new Error('I did not hear any speech. Record again, closer to the microphone.');
         m.transcript = r.heard; m.ai = r.ai; if (!m.az) m.az = r.az;
       }
@@ -748,6 +753,7 @@ function msgHTML(m) {
       ${a.feedback ? `<div><p class="k">Where your reading went wrong</p><p class="fb">${esc(a.feedback)}</p></div>` : ''}
       ${(a.focus || []).map(f => `<div class="fo"><b>/${esc(String(f.ipa || '').replace(/\//g, ''))}/</b>${f.word ? ` in “${esc(f.word)}”` : ''} — ${esc(f.tip)}</div>`).join('')}
       ${chips(m.az?.scores, m.az?.src)}
+      ${m.gemInfo ? `<p class="src">Analyzed by ${esc(m.gemInfo.model)} in ${m.gemInfo.s.toFixed(1)} s</p>` : ''}
       ${m.azErr ? `<p class="src">Azure: ${esc(m.azErr)}</p>` : ''}
       ${m.target === curPhrase() ? '<div class="row"><button class="btn ghost sm" data-nextp="1">Next phrase</button><span class="note">or record this one again</span></div>' : ''}
     </div>`;
