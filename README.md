@@ -1,4 +1,4 @@
-# Echo — your English, your voice
+# Echo Pronunciation Training
 
 Every time you open the app, it shows a new phrase of the day in English. You read it out loud and get, right away:
 - the phrase spoken with American pronunciation, in your own voice, cloned from your recording;

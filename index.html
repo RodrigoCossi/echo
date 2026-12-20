@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Echo — your English, your voice</title>
+<title>Echo Pronunciation Training</title>
 <meta name="description" content="Read a phrase in English, hear it back with American pronunciation in your own voice, and see where you went wrong.">
 <meta name="theme-color" content="#2238ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,12 +35,12 @@ h1,h2,h3{line-height:1.08;margin:0}
 <style>
 header{background:var(--pri);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 18px 14px;display:flex;align-items:center;gap:12px}
 header svg{flex:none}
-header h1{font-size:24px;font-weight:800;letter-spacing:-.01em}
+header h1{font-size:clamp(19px,5.4vw,24px);font-weight:800;letter-spacing:-.01em}
 header p{margin:0;font-size:13px;opacity:.85}
 </style>
 <header>
   <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="11" fill="#fff"/><rect x="14" y="7" width="10" height="16" rx="5" fill="#2238ff"/><path d="M10 18a9 9 0 0 0 18 0" stroke="#2238ff" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M19 27v4" stroke="#2238ff" stroke-width="2.6" stroke-linecap="round"/><circle cx="29" cy="9" r="3.4" fill="#ff5a36"/></svg>
-  <div><h1>Echo</h1><p id="sub">Your English, in your own voice</p></div>
+  <div><h1>Echo Pronunciation Training</h1></div>
 </header>
 
 <main id="views" style="overflow:hidden;position:relative">
@@ -891,7 +891,7 @@ $('#pGem').onclick = () => { readCfg(); cfg.prov = 'gemini'; LS.set('cfg', cfg);
 $('#pCla').onclick = () => { readCfg(); cfg.prov = 'claude'; LS.set('cfg', cfg); fillCfg(); };
 $('#vmClone').onclick = () => { readCfg(); cfg.voiceMode = 'clone'; LS.set('cfg', cfg); fillCfg(); };
 $('#vmFixed').onclick = () => { readCfg(); cfg.voiceMode = 'fixed'; LS.set('cfg', cfg); fillCfg(); };
-$('#save').onclick = () => { readCfg(); fillCfg(); toast('Saved on this device.'); if (!msgs.length) renderList(); $('#sub').textContent = cfg.name ? `Hi, ${cfg.name} · your English, your voice` : 'Your English, in your own voice'; };
+$('#save').onclick = () => { readCfg(); fillCfg(); toast('Saved on this device.'); if (!msgs.length) renderList(); };
 async function loadVoices() {
   readCfg(); if (!cfg.el) { $('#vMsg').textContent = 'Paste your ElevenLabs key first.'; return; }
   $('#vMsg').textContent = 'Loading…';
@@ -967,7 +967,6 @@ addEventListener('hashchange', fromHash);
 /* ---------- startup ---------- */
 showPhrase(); $('#nextP').onclick = () => { nextPhrase(); msgs.forEach(update); };
 renderList(); fromHash();
-if (cfg.name) $('#sub').textContent = `Hi, ${cfg.name} · your English, your voice`;
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
