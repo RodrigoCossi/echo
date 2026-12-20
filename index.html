@@ -376,7 +376,9 @@ function makeRecorder() {
   return {
     async start() {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not allow recording. Open Echo from its https address.');
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      /* No call-style voice processing: on Android, echo cancellation puts the phone in "call mode", which moves playback
+         to the earpiece at call volume, so audio jumped between quiet and loud. Loudness is evened out afterwards instead. */
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
       const mime = pickMime(); rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(250);
     },
@@ -413,6 +415,16 @@ async function toWav(blob, rate = 16000) {
 const toWav16k = b => toWav(b, 16000);
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 async function duration(blob) { try { return (await decode(blob)).duration; } catch { return 0; } }
+/* Makes every recording about as loud as the native version (speech level near -20 dBFS, peaks below 0 dB), as a mono WAV. */
+async function levelOut(blob) {
+  const a = await decode(blob); const x = Float32Array.from(a.getChannelData(0));
+  let peak = 0, sum = 0; for (const v of x) { const m = Math.abs(v); if (m > peak) peak = m; sum += v * v; }
+  const rms = Math.sqrt(sum / (x.length || 1));
+  if (!peak || !rms) return { blob, dur: a.duration };
+  const g = Math.min(0.1 / rms, 0.95 / peak, 20);
+  for (let i = 0; i < x.length; i++) x[i] *= g;
+  return { blob: wavOf(x, a.sampleRate), dur: a.duration };
+}
 const ext = b => b.type.includes('mp4') ? 'm4a' : b.type.includes('ogg') ? 'ogg' : b.type.includes('wav') ? 'wav' : 'webm';
 
 /* ---------- APIs ---------- */
@@ -835,7 +847,7 @@ async function finish(cancel) {
   if (secs < 0.8 && was !== 'lock') { toast('Too short — hold while you speak.'); return; }
   const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), orig: blob, dur: secs, status: 'proc', target: curPhrase() };
   msgs.push(m); update(m); list.scrollTop = list.scrollHeight;
-  duration(blob).then(d => { if (d) { m.dur = d; update(m); } });
+  try { const l = await levelOut(blob); m.orig = l.blob; urls.delete(m.id + ':o'); if (l.dur) m.dur = l.dur; update(m); } catch {}
   await processMsg(m); list.scrollTop = list.scrollHeight;
 }
 mic.addEventListener('pointerdown', e => {
